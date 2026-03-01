@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICT Engine Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────── -->
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-name">ICT Multi-Layer Engine</span>
+        <span class="brand-version">v2.0</span>
+      </div>
+
+      <!-- DATA SOURCE BADGE — primary indicator -->
+      <div class="data-source-badge" id="ds-badge" data-mode="connecting">
+        <span class="ds-dot" id="ds-dot"></span>
+        <span class="ds-label" id="ds-label">Connecting…</span>
+      </div>
+    </div>
+
+    <div class="header-sub">
+      <span id="hdr-symbol">—</span>
+      <span class="dot-sep">·</span>
+      <span id="hdr-updated">Never updated</span>
+      <span class="dot-sep">·</span>
+      <span id="hdr-cycle">Cycle 0</span>
+      <span class="dot-sep">·</span>
+      <span id="hdr-countdown">Refreshing…</span>
+    </div>
+  </header>
+
+  <!-- ── Stack Overview ─────────────────────────────────── -->
+  <section class="stack-overview">
+
+    <div class="metric-card" id="card-confidence">
+      <div class="metric-label">Stack Confidence</div>
+      <div class="metric-value" id="stack-confidence">—</div>
+      <div class="confidence-track">
+        <div class="confidence-fill" id="confidence-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Alignment</div>
+      <div class="metric-value small" id="stack-alignment">—</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Dominant Bias</div>
+      <div class="metric-value" id="dominant-bias">—</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Conflict</div>
+      <div class="metric-value" id="conflict-flag">—</div>
+    </div>
+
+  </section>
+
+  <!-- ── Layer Cards ────────────────────────────────────── -->
+  <section class="layers">
+
+    <div class="layer-card" id="layer-SWING">
+      <div class="layer-header">
+        <div>
+          <span class="layer-name">SWING</span>
+          <span class="layer-tf">1D / 1H</span>
+        </div>
+        <span class="health-badge" id="health-SWING">—</span>
+      </div>
+      <div class="layer-body">
+        <div class="layer-row">
+          <span class="row-label">Bias</span>
+          <span class="row-value bias-val" id="bias-SWING">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">State</span>
+          <span class="row-value" id="state-SWING">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Confidence</span>
+          <span class="row-value" id="conf-SWING">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Repricing</span>
+          <span class="row-value" id="reprice-SWING">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="layer-card" id="layer-INTRADAY">
+      <div class="layer-header">
+        <div>
+          <span class="layer-name">INTRADAY</span>
+          <span class="layer-tf">4H / 15m</span>
+        </div>
+        <span class="health-badge" id="health-INTRADAY">—</span>
+      </div>
+      <div class="layer-body">
+        <div class="layer-row">
+          <span class="row-label">Bias</span>
+          <span class="row-value bias-val" id="bias-INTRADAY">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">State</span>
+          <span class="row-value" id="state-INTRADAY">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Confidence</span>
+          <span class="row-value" id="conf-INTRADAY">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Repricing</span>
+          <span class="row-value" id="reprice-INTRADAY">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="layer-card" id="layer-SCALP">
+      <div class="layer-header">
+        <div>
+          <span class="layer-name">SCALP</span>
+          <span class="layer-tf">1H / 5m</span>
+        </div>
+        <span class="health-badge" id="health-SCALP">—</span>
+      </div>
+      <div class="layer-body">
+        <div class="layer-row">
+          <span class="row-label">Bias</span>
+          <span class="row-value bias-val" id="bias-SCALP">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">State</span>
+          <span class="row-value" id="state-SCALP">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Confidence</span>
+          <span class="row-value" id="conf-SCALP">—</span>
+        </div>
+        <div class="layer-row">
+          <span class="row-label">Repricing</span>
+          <span class="row-value" id="reprice-SCALP">—</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ── Engine Metrics ─────────────────────────────────── -->
+  <section class="metrics-bar">
+    <div class="metric-pill">
+      <span class="pill-label">Cycles</span>
+      <span class="pill-value" id="m-cycles">0</span>
+    </div>
+    <div class="metric-pill">
+      <span class="pill-label">Errors</span>
+      <span class="pill-value" id="m-errors">0</span>
+    </div>
+    <div class="metric-pill">
+      <span class="pill-label">Latency</span>
+      <span class="pill-value" id="m-latency">—</span>
+    </div>
+    <div class="metric-pill">
+      <span class="pill-label">Uptime</span>
+      <span class="pill-value" id="m-uptime">—</span>
+    </div>
+    <div class="metric-pill">
+      <span class="pill-label">Live Fails</span>
+      <span class="pill-value" id="m-live-fails">0</span>
+    </div>
+    <div class="metric-pill">
+      <span class="pill-label">Latency (engine)</span>
+      <span class="pill-value" id="m-engine-latency">—</span>
+    </div>
+  </section>
+
+  <!-- ── Error Banner ───────────────────────────────────── -->
+  <div class="error-banner hidden" id="error-banner">
+    <span id="error-text">Connection lost — retrying…</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
