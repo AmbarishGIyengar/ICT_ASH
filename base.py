@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Optional
 
-from core.schemas.candle import AlignedCandleData, CandleSeries
+from candle import AlignedCandleData, CandleSeries
 
 logger = logging.getLogger(__name__)
 

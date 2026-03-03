@@ -19,7 +19,7 @@ import time
 from contextlib import contextmanager
 from typing import Optional
 
-from config.settings import LogConfig
+from settings import LogConfig
 
 
 class CorrelationFilter(logging.Filter):

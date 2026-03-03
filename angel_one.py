@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 import logging
 import time
 
-from core.models import Candle, Timeframe
+from models import Candle, Timeframe
 
 logger = logging.getLogger("ict.adapter.angelone")
 

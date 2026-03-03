@@ -65,14 +65,110 @@ function shortState(s) {
   })[s] || s || "—";
 }
 
+// ── Credentials Modal ─────────────────────────────────────
+
+const _CREDS = {
+  api_key:     "creds-api-key",
+  client_id:   "creds-client-id",
+  mpin:        "creds-mpin",
+  totp_secret: "creds-totp-secret",
+};
+
+function openCredentialsModal() {
+  // Pre-fill fields from localStorage if previously saved
+  for (const [key, elId] of Object.entries(_CREDS)) {
+    const saved = localStorage.getItem(`ict_cred_${key}`);
+    const el = $(elId);
+    if (el && saved) el.value = saved;
+  }
+  setCredsStatus("", "");
+  const modal = $("creds-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeCredentialsModal() {
+  const modal = $("creds-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function setCredsStatus(msg, type) {
+  const el = $("creds-status");
+  if (!el) return;
+  if (!msg) { el.className = "modal-status hidden"; el.textContent = ""; return; }
+  el.textContent = msg;
+  el.className = `modal-status status-${type}`;
+}
+
+async function submitCredentials() {
+  const btn = $("creds-connect-btn");
+  const body = {};
+
+  for (const [key, elId] of Object.entries(_CREDS)) {
+    const el = $(elId);
+    if (!el || !el.value.trim()) {
+      setCredsStatus(`Please fill in: ${key.replace("_", " ")}`, "err");
+      return;
+    }
+    body[key] = el.value.trim();
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "Connecting…"; }
+  setCredsStatus("Connecting to Angel One…", "info");
+
+  try {
+    const res = await fetch(`${API}/credentials`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setCredsStatus(data.detail || "Connection failed", "err");
+      return;
+    }
+
+    // Persist credentials so the modal pre-fills next time
+    for (const [key] of Object.entries(_CREDS)) {
+      localStorage.setItem(`ict_cred_${key}`, body[key]);
+    }
+
+    setCredsStatus(data.message || "Switched to live data!", "ok");
+    setTimeout(closeCredentialsModal, 1800);
+
+  } catch (err) {
+    setCredsStatus(`Network error: ${err.message}`, "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Connect to Live"; }
+  }
+}
+
+// Close modal when clicking outside the card
+document.addEventListener("DOMContentLoaded", () => {
+  const overlay = $("creds-modal");
+  if (overlay) {
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeCredentialsModal();
+    });
+  }
+});
+
 // ── Data Source Badge ─────────────────────────────────────
 
 function updateDataSourceBadge(ds) {
   const badge = $("ds-badge");
   const label = $("ds-label");
+  const btn   = $("creds-btn");
   if (!badge || !label) return;
   badge.setAttribute("data-mode", ds.data_mode || "error");
   label.textContent = ds.label || "Unknown";
+  // Reflect live status on the connect button
+  if (btn) {
+    const isLive = ds.data_mode === "live";
+    btn.textContent = isLive ? "✓ Live Connected" : "⚡ Connect Live";
+    btn.classList.toggle("btn-live-active", isLive);
+  }
 }
 
 // ── Stack Overview ────────────────────────────────────────

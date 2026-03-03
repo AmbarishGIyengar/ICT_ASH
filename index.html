@@ -16,10 +16,13 @@
         <span class="brand-version">v2.0</span>
       </div>
 
-      <!-- DATA SOURCE BADGE — primary indicator -->
-      <div class="data-source-badge" id="ds-badge" data-mode="connecting">
-        <span class="ds-dot" id="ds-dot"></span>
-        <span class="ds-label" id="ds-label">Connecting…</span>
+      <div class="header-right">
+        <!-- DATA SOURCE BADGE — primary indicator -->
+        <div class="data-source-badge" id="ds-badge" data-mode="connecting">
+          <span class="ds-dot" id="ds-dot"></span>
+          <span class="ds-label" id="ds-label">Connecting…</span>
+        </div>
+        <button class="creds-btn" id="creds-btn" onclick="openCredentialsModal()">⚡ Connect Live</button>
       </div>
     </div>
 
@@ -182,6 +185,39 @@
   <!-- ── Error Banner ───────────────────────────────────── -->
   <div class="error-banner hidden" id="error-banner">
     <span id="error-text">Connection lost — retrying…</span>
+  </div>
+
+  <!-- ── Credentials Modal ──────────────────────────────── -->
+  <div class="modal-overlay hidden" id="creds-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">Angel One Credentials</span>
+        <button class="modal-close" onclick="closeCredentialsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="creds-api-key">API Key</label>
+          <input type="text" id="creds-api-key" placeholder="e.g. fUtddmMj" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="form-group">
+          <label for="creds-client-id">Client ID</label>
+          <input type="text" id="creds-client-id" placeholder="e.g. DIYD35314" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="form-group">
+          <label for="creds-mpin">MPIN</label>
+          <input type="password" id="creds-mpin" placeholder="Your Angel One MPIN" autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label for="creds-totp-secret">TOTP Secret</label>
+          <input type="password" id="creds-totp-secret" placeholder="Base32 secret from Angel One app" autocomplete="new-password" />
+        </div>
+        <div class="modal-status hidden" id="creds-status"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeCredentialsModal()">Cancel</button>
+        <button class="btn-primary" id="creds-connect-btn" onclick="submitCredentials()">Connect to Live</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

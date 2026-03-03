@@ -20,11 +20,13 @@ Security guarantees:
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import copy
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -34,14 +36,32 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from config.settings import APIConfig, RunnerConfig, AdapterConfig, EngineConfig
-from config.logging_config import setup_logging, get_logger
-from service.live_runner import output_store
+from settings import APIConfig, RunnerConfig, AdapterConfig, EngineConfig
+from logging_config import setup_logging, get_logger
+from live_runner import output_store, LiveRunner
 
 # ─── App Setup ────────────────────────────────────────────────────────────────
 
 setup_logging()
 logger = get_logger("api.main")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start LiveRunner on startup, stop it gracefully on shutdown."""
+    runner = LiveRunner(mock_mode=RunnerConfig.MOCK_MODE)
+    task = asyncio.create_task(runner.start())
+    logger.info(f"LiveRunner started (mock={RunnerConfig.MOCK_MODE})")
+    try:
+        yield
+    finally:
+        runner._handle_shutdown()
+        try:
+            await asyncio.wait_for(task, timeout=5.0)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            task.cancel()
+        logger.info("LiveRunner stopped")
+
 
 app = FastAPI(
     title="ICT Engine v2 — Market Intelligence API",
@@ -52,6 +72,7 @@ app = FastAPI(
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
