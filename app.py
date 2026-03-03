@@ -36,10 +36,13 @@ import sys
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
+import asyncio
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 # ── Ensure src/backend is on the Python path ─────────────────────────────────
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -299,6 +302,78 @@ def analyze_history(
         "count": len(history),
         "requested": n,
         "results": history,
+    }
+
+
+class CredentialsBody(BaseModel):
+    api_key: str
+    client_id: str
+    mpin: str
+    totp_secret: str
+
+
+@app.post("/credentials", summary="Save Angel One credentials and switch to live mode")
+async def set_credentials(body: CredentialsBody) -> Dict[str, Any]:
+    """
+    Write Angel One credentials to the credentials file and hot-restart the
+    runner in live mode.  The dashboard calls this when the user submits the
+    credentials panel.  Returns immediately with an error if any field is blank
+    or the file cannot be written.
+    """
+    global _runner
+
+    # Basic sanity check before touching the filesystem
+    for field, val in body.model_dump().items():
+        if not val.strip():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Field '{field}' must not be empty",
+            )
+
+    # Write credentials file
+    creds_content = (
+        f"ANGEL_API_KEY={body.api_key.strip()}\n"
+        f"ANGEL_CLIENT_ID={body.client_id.strip()}\n"
+        f"ANGEL_MPIN={body.mpin.strip()}\n"
+        f"ANGEL_TOTP_SECRET={body.totp_secret.strip()}\n"
+    )
+    try:
+        with open(_CREDENTIALS_PATH, "w") as fh:
+            fh.write(creds_content)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to write credentials file: {exc}",
+        )
+
+    # Validate the written file (checks all required keys are present / non-empty)
+    ready, msg = check_credentials(_CREDENTIALS_PATH)
+    if not ready:
+        raise HTTPException(status_code=400, detail=f"Credentials invalid: {msg}")
+
+    # Hot-restart the runner in live mode
+    if _runner:
+        await _runner.stop()
+
+    _runner = LiveRunner(
+        symbol=_SYMBOL,
+        scenario=_SCENARIO,
+        seed=_SEED,
+        interval_s=_INTERVAL_S,
+        store_maxlen=_STORE_MAXLEN,
+        include_ai=_AI_ENABLED,
+        ai_api_key=_AI_API_KEY if _AI_ENABLED else None,
+        live_mode=True,
+        credentials_path=_CREDENTIALS_PATH,
+    )
+    await _runner.start()
+    # Run first cycle immediately so the next /analyze call reflects live data
+    await _runner._run_cycle()
+
+    return {
+        "status": "ok",
+        "message": "Credentials saved. Switched to live Angel One data.",
+        "live_mode": _runner.live_mode,
     }
 
 

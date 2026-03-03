@@ -3,10 +3,11 @@
 # Core (no broker / AI)
 # No external dependencies required for deterministic engine
 
-# Angel One SmartAPI (optional — for live data)
-# smartapi-python>=1.3.5
-# pyotp>=2.8.0
-# websocket-client>=1.6.0
+# Angel One — production adapter uses direct HTTP (NO smartapi-python needed)
+# smartapi-python depends on pycryptodome which can't build on Python 3.14
+# The async adapter (angel_one_adapter.py) bypasses it entirely via aiohttp
+aiohttp>=3.9.0          # Async HTTP for Angel One direct API calls
+pyotp>=2.8.0            # TOTP 2FA code generation
 
 # AI Interpretation Layer (optional)
 # anthropic>=0.25.0

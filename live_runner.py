@@ -35,11 +35,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Deque, Dict, Optional
 
-from config.settings import RunnerConfig, AdapterConfig
-from config.logging_config import setup_logging, measure_latency
-from core.adapters.angel_one_adapter import AngelOneAdapter, MockAngelAdapter
-from core.adapters.base import BaseMarketAdapter, DataFetchError
-from core.schemas.candle import AlignedCandleData
+from settings import RunnerConfig, AdapterConfig
+from logging_config import setup_logging, measure_latency
+from angel_one_adapter import AngelOneAdapter, MockAngelAdapter
+from base import BaseMarketAdapter, DataFetchError
+from candle import AlignedCandleData
 
 logger = logging.getLogger("service.live_runner")
 
@@ -188,10 +188,15 @@ class LiveRunner:
             f"mock={self.mock_mode}"
         )
 
-        # Register shutdown handlers
-        loop = asyncio.get_event_loop()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.add_signal_handler(sig, self._handle_shutdown)
+        # Register shutdown handlers (add_signal_handler not available on Windows)
+        loop = asyncio.get_running_loop()
+        try:
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.add_signal_handler(sig, self._handle_shutdown)
+        except NotImplementedError:
+            # Windows: fall back to signal.signal (runs in main thread only)
+            import signal as _signal
+            _signal.signal(_signal.SIGINT, lambda *_: self._handle_shutdown())
 
         # Load persisted state if available
         persisted = self._persistence.load()

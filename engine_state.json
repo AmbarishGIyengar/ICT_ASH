@@ -1,0 +1,10 @@
+{
+  "engine_state": "NO_ENGINE",
+  "htf_bias": null,
+  "ltf_bias": null,
+  "reversal_steps_complete": null,
+  "symbol": "NIFTY",
+  "cycle_count": 153,
+  "successful_runs": 152,
+  "persisted_at": "2026-03-03T13:01:44.785270"
+}

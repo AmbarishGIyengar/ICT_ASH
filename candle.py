@@ -12,12 +12,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, Field, validator, root_validator
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 import math
 
 
 class Candle(BaseModel):
     """Single OHLCV candle with strict validation."""
+
+    model_config = ConfigDict(frozen=True)
 
     timestamp: datetime
     open: float = Field(..., gt=0, description="Open price, must be positive")
@@ -28,38 +30,39 @@ class Candle(BaseModel):
     symbol: str = Field(..., min_length=1, max_length=50)
     timeframe: str = Field(..., description="e.g. '5minute', '1hour', '1day'")
 
-    class Config:
-        frozen = True  # Immutable after construction
-
-    @validator("high")
-    def high_must_be_gte_open_close(cls, v, values):
-        if "open" in values and v < values["open"]:
-            raise ValueError(f"High ({v}) cannot be less than open ({values['open']})")
-        return v
-
-    @validator("low")
-    def low_must_be_lte_high(cls, v, values):
-        if "high" in values and v > values["high"]:
-            raise ValueError(f"Low ({v}) cannot exceed high ({values['high']})")
-        if "open" in values and v > values["open"]:
-            raise ValueError(f"Low ({v}) cannot exceed open ({values['open']})")
-        return v
-
-    @validator("close")
-    def close_within_high_low(cls, v, values):
-        if "high" in values and v > values["high"]:
-            raise ValueError(f"Close ({v}) cannot exceed high ({values['high']})")
-        if "low" in values and v < values["low"]:
-            raise ValueError(f"Close ({v}) cannot be below low ({values['low']})")
-        return v
-
-    @root_validator
+    @model_validator(mode="before")
+    @classmethod
     def no_nan_or_inf(cls, values):
-        for field, val in values.items():
+        for key, val in values.items():
             if isinstance(val, float):
                 if math.isnan(val) or math.isinf(val):
-                    raise ValueError(f"Field '{field}' contains NaN or Inf")
+                    raise ValueError(f"Field '{key}' contains NaN or Inf")
         return values
+
+    @field_validator("high")
+    @classmethod
+    def high_must_be_gte_open(cls, v, info):
+        if "open" in info.data and v < info.data["open"]:
+            raise ValueError(f"High ({v}) cannot be less than open ({info.data['open']})")
+        return v
+
+    @field_validator("low")
+    @classmethod
+    def low_must_be_lte_high_and_open(cls, v, info):
+        if "high" in info.data and v > info.data["high"]:
+            raise ValueError(f"Low ({v}) cannot exceed high ({info.data['high']})")
+        if "open" in info.data and v > info.data["open"]:
+            raise ValueError(f"Low ({v}) cannot exceed open ({info.data['open']})")
+        return v
+
+    @field_validator("close")
+    @classmethod
+    def close_within_high_low(cls, v, info):
+        if "high" in info.data and v > info.data["high"]:
+            raise ValueError(f"Close ({v}) cannot exceed high ({info.data['high']})")
+        if "low" in info.data and v < info.data["low"]:
+            raise ValueError(f"Close ({v}) cannot be below low ({info.data['low']})")
+        return v
 
     @property
     def body_size(self) -> float:
@@ -89,15 +92,15 @@ class Candle(BaseModel):
 class CandleSeries(BaseModel):
     """Validated series of candles for a single symbol/timeframe."""
 
+    model_config = ConfigDict(frozen=True)
+
     candles: List[Candle]
     symbol: str
     timeframe: str
     fetched_at: datetime
 
-    class Config:
-        frozen = True
-
-    @validator("candles")
+    @field_validator("candles")
+    @classmethod
     def candles_must_be_sorted(cls, v):
         if len(v) < 2:
             return v
@@ -106,14 +109,16 @@ class CandleSeries(BaseModel):
             raise ValueError("Candles must be in ascending chronological order")
         return v
 
-    @validator("candles")
+    @field_validator("candles")
+    @classmethod
     def no_duplicate_timestamps(cls, v):
         timestamps = [c.timestamp for c in v]
         if len(timestamps) != len(set(timestamps)):
             raise ValueError("Duplicate timestamps found in candle series")
         return v
 
-    @validator("candles")
+    @field_validator("candles")
+    @classmethod
     def minimum_candles(cls, v):
         if len(v) < 5:
             raise ValueError(f"Need at least 5 candles, got {len(v)}")
@@ -142,53 +147,45 @@ class AlignedCandleData(BaseModel):
     This is the single input contract to ICTEngine.run().
     """
 
+    model_config = ConfigDict(frozen=True)
+
     htf: CandleSeries
     ltf: CandleSeries
     symbol: str
     alignment_verified: bool = False
     session_date: Optional[str] = None  # YYYY-MM-DD
 
-    class Config:
-        frozen = True
-
-    @root_validator
-    def verify_symbol_consistency(cls, values):
-        htf = values.get("htf")
-        ltf = values.get("ltf")
-        symbol = values.get("symbol")
-        if htf and ltf and symbol:
-            if htf.symbol != symbol or ltf.symbol != symbol:
-                raise ValueError(
-                    f"Symbol mismatch: htf={htf.symbol}, ltf={ltf.symbol}, "
-                    f"expected={symbol}"
-                )
-        return values
-
-    @root_validator
-    def ltf_must_be_within_htf_window(cls, values):
-        htf = values.get("htf")
-        ltf = values.get("ltf")
-        if not htf or not ltf:
-            return values
-
-        htf_start = htf.candles[0].timestamp
-        htf_end = htf.candles[-1].timestamp
-        ltf_end = ltf.candles[-1].timestamp
-
-        # LTF latest candle must not be beyond HTF latest candle
-        if ltf_end > htf_end:
+    @model_validator(mode="after")
+    def verify_symbol_consistency(self) -> "AlignedCandleData":
+        if self.htf.symbol != self.symbol or self.ltf.symbol != self.symbol:
             raise ValueError(
-                f"LTF data ({ltf_end}) is more recent than HTF data ({htf_end}). "
-                "Possible lookahead bias."
+                f"Symbol mismatch: htf={self.htf.symbol}, ltf={self.ltf.symbol}, "
+                f"expected={self.symbol}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def no_htf_lookahead(self) -> "AlignedCandleData":
+        htf_end = self.htf.candles[-1].timestamp
+        ltf_end = self.ltf.candles[-1].timestamp
+
+        # In live trading, LTF is always more recent than HTF (the HTF bar hasn't
+        # closed yet). The real lookahead concern is the opposite: HTF data should
+        # never be more recent than LTF data, which would mean we're using future
+        # macro information to trade on current micro bars.
+        if htf_end > ltf_end:
+            raise ValueError(
+                f"HTF data ({htf_end}) is more recent than LTF data ({ltf_end}). "
+                "Lookahead bias: HTF must not contain bars beyond the LTF window."
             )
 
-        return values
+        return self
 
     def to_engine_input(self) -> dict:
         """Convert to dict expected by ICTEngine.run()."""
         return {
-            "htf_candles": [c.dict() for c in self.htf.candles],
-            "ltf_candles": [c.dict() for c in self.ltf.candles],
+            "htf_candles": [c.model_dump() for c in self.htf.candles],
+            "ltf_candles": [c.model_dump() for c in self.ltf.candles],
             "symbol": self.symbol,
             "session_date": self.session_date,
         }
