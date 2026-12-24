@@ -26,10 +26,8 @@ WORKDIR /app
 COPY --from=builder /install /usr/local
 
 # Copy application code
-COPY --chown=ictengine:ictengine . .
-
-# Create required directories
-RUN mkdir -p logs data && chown -R ictengine:ictengine logs data
+COPY --chown=ictengine:ictengine backend ./backend
+COPY --chown=ictengine:ictengine frontend ./frontend
 
 # Switch to non-root
 USER ictengine
@@ -47,17 +45,6 @@ LABEL org.opencontainers.image.title="ICT Engine v2"
 LABEL org.opencontainers.image.description="Institutional ICT Market Intelligence Agent"
 LABEL org.opencontainers.image.version="2.0.0"
 
-# Environment defaults (override via docker run -e or docker-compose)
-ENV ICT_MOCK_MODE=false
-ENV LOG_LEVEL=INFO
-ENV LOG_JSON=true
-ENV ICT_API_HOST=0.0.0.0
-ENV ICT_API_PORT=8000
-
-# Start API + runner concurrently
-CMD ["uvicorn", "api.main:app", \
-     "--host", "0.0.0.0", \
-     "--port", "8000", \
-     "--workers", "1", \
-     "--access-log", \
-     "--log-level", "info"]
+# ICT_LIVE_MODE, ICT_SYMBOL and the other settings are listed in backend/app.py
+WORKDIR /app/backend
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

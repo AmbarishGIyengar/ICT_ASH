@@ -142,8 +142,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    # The dashboard at /ui is same-origin. Other sites must not be able to call
+    # this API, because POST /credentials accepts broker login details.
+    allow_origins=[o for o in os.environ.get("ICT_CORS_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(",") if o],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -338,7 +339,9 @@ async def set_credentials(body: CredentialsBody) -> Dict[str, Any]:
         f"ANGEL_TOTP_SECRET={body.totp_secret.strip()}\n"
     )
     try:
-        with open(_CREDENTIALS_PATH, "w") as fh:
+        # Readable by this user only
+        fd = os.open(_CREDENTIALS_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
             fh.write(creds_content)
     except OSError as exc:
         raise HTTPException(

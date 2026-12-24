@@ -33,7 +33,7 @@ import time
 import threading
 from typing import Any, Deque, Dict, List, Optional
 
-from engine_stack import MultiLayerOrchestrator, StackAIInterpreter
+from core.engine_stack import MultiLayerOrchestrator, StackAIInterpreter
 from adapters.mock_adapter import get_mock_candle_data, SCENARIOS
 from adapters.angel_one_adapter import AngelOneLiveAdapter, check_credentials
 
