@@ -18,7 +18,7 @@ from core.models import (
     Candle, Timeframe, HTFBias, MarketState, SignalDirection,
     SweepType, DisplacementDirection, VolatilityRegime, RiskRegime,
     StructureContext, SwingPoint, AcceptanceResult, DisplacementEvent,
-    PDArray,
+    PDArray, LiquidityTier,
 )
 from core.htf_bias import (
     detect_swing_highs, detect_swing_lows,
@@ -32,7 +32,7 @@ from core.liquidity import (
     detect_displacement, check_acceptance, classify_displacement_intent,
 )
 from core.confidence import compute_confidence, classify_risk_regime
-from utils.technicals import compute_atr, classify_volatility_regime
+from core.technicals import compute_atr, classify_volatility_regime
 
 
 # ─────────────────────────────────────────────
@@ -230,6 +230,7 @@ class TestStateMachine:
             ltf_displacement_direction=DisplacementDirection.UP,
             acceptance_confirmed=True,
             external_liquidity_swept=True,
+            reversal_sequence_complete=True,  # v2 requires the full four-step sequence
         ))
         assert sm.state == MarketState.CONFIRMED_REVERSAL
 
@@ -318,6 +319,7 @@ class TestConfidence:
             current_price=103.0,
             volatility_regime=VolatilityRegime.NORMAL,
             state=MarketState.TREND_CONTINUATION,
+            liquidity_tier=LiquidityTier.EXTERNAL,  # v2 weights the sweep by its tier
         )
         assert result.final_confidence > 70.0
 
@@ -389,10 +391,10 @@ class TestATR:
 class TestEndToEnd:
     def test_engine_runs_without_error(self):
         from engine import ICTEngine, EngineConfig
-        from main import generate_synthetic_candles, downsample_to_htf
+        from adapters.mock_adapter import get_mock_candle_data
 
-        ltf = generate_synthetic_candles(n=100, seed=1)
-        htf = downsample_to_htf(ltf, ratio=4, htf_timeframe=Timeframe.H1)
+        layer = get_mock_candle_data(seed=1)["INTRADAY"]
+        htf, ltf = layer["htf"], layer["ltf"]
 
         config = EngineConfig(htf_timeframe=Timeframe.H1, ltf_timeframe=Timeframe.M15)
         engine = ICTEngine("TEST", config=config)
@@ -407,11 +409,11 @@ class TestEndToEnd:
 
     def test_output_serializes_to_json(self):
         from engine import ICTEngine, EngineConfig
-        from main import generate_synthetic_candles, downsample_to_htf
+        from adapters.mock_adapter import get_mock_candle_data
         import json
 
-        ltf = generate_synthetic_candles(n=100, seed=2)
-        htf = downsample_to_htf(ltf, ratio=4)
+        layer = get_mock_candle_data(seed=2)["INTRADAY"]
+        htf, ltf = layer["htf"], layer["ltf"]
         engine = ICTEngine("TEST")
         output = engine.run(htf, ltf)
         d = output.to_dict()
